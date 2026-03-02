@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图像加密工具 v2.0</title>
+    <link rel="stylesheet" href="/static/css/main.css">
+    <link rel="stylesheet" href="/static/css/desktop.css">
+</head>
+<body>
+    <!-- 操作栏 -->
+    <div class="toolbar">
+        <button id="btnDecrypt" class="toolbar-btn decrypt-btn" disabled>
+            <span class="btn-icon">🔓</span>
+            <span class="btn-text">解密选中</span>
+        </button>
+        <button id="btnEncrypt" class="toolbar-btn encrypt-btn" disabled>
+            <span class="btn-icon">🔐</span>
+            <span class="btn-text">加密选中</span>
+        </button>
+        <button id="btnUp" class="toolbar-btn up-btn">
+            <span class="btn-icon">⬆️</span>
+            <span class="btn-text">返回上一级</span>
+        </button>
+        <div class="path-display">
+            <label for="currentPath">当前目录:</label>
+            <input type="text" id="currentPath" placeholder="输入路径并按回车导航">
+            <button id="btnGo" class="go-btn" title="前往">Go</button>
+        </div>
+        <div class="password-input">
+            <label for="password">密码:</label>
+            <div class="password-wrapper">
+                <input type="password" id="password" value="0000" placeholder="四位数字密码" maxlength="4" pattern="\d{4}">
+                <button id="btnTogglePassword" class="toggle-password-btn" title="显示/隐藏密码">
+                    <span class="eye-icon">👁️</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主体区域 -->
+    <div class="main-content">
+        <!-- 文件浏览区 -->
+        <div class="file-browser">
+            <div class="browser-header">
+                <h3>文件浏览</h3>
+                <span class="item-count">0 项</span>
+                <div class="browser-actions">
+                    <button id="btnSelectAll" class="action-btn select-all-btn" title="全选 (Ctrl+A)">全选</button>
+                    <button id="btnDeselectAll" class="action-btn deselect-btn" title="取消全选 (Esc)">取消</button>
+                    <div class="action-separator"></div>
+                    <button id="btnCopy" class="action-btn copy-btn" title="复制 (Ctrl+C)">复制</button>
+                    <button id="btnCut" class="action-btn cut-btn" title="剪切 (Ctrl+X)">剪切</button>
+                    <button id="btnPaste" class="action-btn paste-btn" title="粘贴 (Ctrl+V)">粘贴</button>
+                    <div class="action-separator"></div>
+                    <button id="btnDelete" class="action-btn delete-btn" title="删除 (Delete)">删除</button>
+                </div>
+            </div>
+            <div id="fileList" class="file-list">
+                <!-- 文件列表将通过JS动态生成 -->
+            </div>
+        </div>
+
+        <!-- 分割线 -->
+        <div class="resizer" id="resizer"></div>
+
+        <!-- 预览区 -->
+        <div class="preview-panel">
+            <div class="preview-header">
+                <h3>预览</h3>
+                <div class="preview-controls">
+                    <button id="btnPreviewOriginal" class="preview-btn active">原始图像</button>
+                    <button id="btnPreviewProcessed" class="preview-btn">处理后的图像</button>
+                </div>
+            </div>
+            <div class="preview-content">
+                <div id="previewContainer" class="preview-container">
+                    <div class="preview-placeholder">
+                        <span class="placeholder-icon">🖼️</span>
+                        <span class="placeholder-text">选择图像文件进行预览</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 状态栏 -->
+    <div class="statusbar">
+        <span id="statusText">就绪</span>
+        <span class="separator">|</span>
+        <span id="selectionInfo">未选择文件</span>
+        <span class="separator">|</span>
+        <span id="previewFileInfo" style="display: none;">
+            <span id="previewFileName"></span>
+            <span class="separator">|</span>
+            <span id="previewDimensions"></span>
+            <span class="separator">|</span>
+            <span id="previewFileSize"></span>
+        </span>
+        <div class="statusbar-right">
+            <button id="btnZoomOut" class="statusbar-btn" title="缩小 (-)">-</button>
+            <span id="zoomLevel" class="zoom-level">100%</span>
+            <button id="btnZoomIn" class="statusbar-btn" title="放大 (+)">+</button>
+            <button id="btnResetZoom" class="statusbar-btn" title="重置 (双击)">↺</button>
+        </div>
+    </div>
+
+    <!-- 加载遮罩 -->
+    <div id="loadingOverlay" class="loading-overlay" style="display: none;">
+        <div class="loading-spinner"></div>
+        <div class="loading-text" id="loadingText">处理中...</div>
+    </div>
+
+    <!-- 结果弹窗 -->
+    <div id="resultModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modalTitle">操作结果</h3>
+                <button class="modal-close" id="btnCloseModal">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <!-- 结果内容将通过JS动态生成 -->
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn" id="btnModalOK">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 加载脚本 -->
+    <script src="/static/js/api.js?v=2.0"></script>
+    <script src="/static/js/ui.js"></script>
+    <script src="/static/js/preview-controls.js"></script>
+    <script src="/static/js/preview.js"></script>
+    <script>
+        // 应用初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化应用
+            window.app = {
+                currentPath: '',
+                selectedFiles: [],
+                currentPreviewFile: null,
+                previewMode: 'original',
+                processedPreviewPath: null,
+                clipboard: null, // 剪贴板：{ type: 'copy'|'cut', files: [] }
+                isSelecting: false,
+                selectionStart: { x: 0, y: 0 },
+                selectionBox: null
+            };
+
+            // 初始化预览控制器
+            initPreviewController();
+
+            // 加载初始目录
+            loadDirectory();
+
+            // 绑定事件
+            bindEvents();
+
+            // 初始化框选功能
+            initSelectionBox();
+        });
+
+        function bindEvents() {
+            // 解密按钮
+            document.getElementById('btnDecrypt').addEventListener('click', handleDecrypt);
+
+            // 加密按钮
+            document.getElementById('btnEncrypt').addEventListener('click', handleEncrypt);
+
+            // 返回上一级按钮
+            document.getElementById('btnUp').addEventListener('click', navigateUp);
+
+            // 地址栏回车事件
+            document.getElementById('currentPath').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    navigateToPath(this.value);
+                }
+            });
+
+            // 地址栏Go按钮
+            document.getElementById('btnGo').addEventListener('click', function() {
+                const pathInput = document.getElementById('currentPath');
+                navigateToPath(pathInput.value);
+            });
+
+            // 密码显示/隐藏切换
+            document.getElementById('btnTogglePassword').addEventListener('click', function() {
+                const passwordInput = document.getElementById('password');
+                const eyeIcon = this.querySelector('.eye-icon');
+                if (passwordInput.type === 'password') {
+                    passwordInput.type = 'text';
+                    eyeIcon.textContent = '🙈';
+                } else {
+                    passwordInput.type = 'password';
+                    eyeIcon.textContent = '👁️';
+                }
+            });
+
+            // 预览模式切换
+            document.getElementById('btnPreviewOriginal').addEventListener('click', () => setPreviewMode('original'));
+            document.getElementById('btnPreviewProcessed').addEventListener('click', () => setPreviewMode('processed'));
+
+            // 缩放控制按钮
+            document.getElementById('btnZoomIn').addEventListener('click', () => {
+                if (window.previewController) {
+                    window.previewController.zoomIn();
+                    updateZoomLevel();
+                }
+            });
+            document.getElementById('btnZoomOut').addEventListener('click', () => {
+                if (window.previewController) {
+                    window.previewController.zoomOut();
+                    updateZoomLevel();
+                }
+            });
+            document.getElementById('btnResetZoom').addEventListener('click', () => {
+                if (window.previewController) {
+                    window.previewController.reset();
+                    updateZoomLevel();
+                }
+            });
+
+            // 分割线拖动
+            initResizer();
+
+            // 文件操作按钮
+            document.getElementById('btnSelectAll').addEventListener('click', selectAllFiles);
+            document.getElementById('btnDeselectAll').addEventListener('click', deselectAllFiles);
+            document.getElementById('btnCopy').addEventListener('click', copyFiles);
+            document.getElementById('btnCut').addEventListener('click', cutFiles);
+            document.getElementById('btnPaste').addEventListener('click', pasteFiles);
+            document.getElementById('btnDelete').addEventListener('click', deleteFiles);
+
+            // 全局快捷键
+            document.addEventListener('keydown', handleGlobalKeydown);
+
+            // 模态框关闭
+            document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+            document.getElementById('btnModalOK').addEventListener('click', closeModal);
+        }
+
+        function navigateToPath(path) {
+            if (!path || path.trim() === '') {
+                showResult('提示', '<p>请输入有效的路径</p>');
+                return;
+            }
+            loadDirectory(path.trim());
+        }
+
+        function showLoading(text = '处理中...') {
+            document.getElementById('loadingText').textContent = text;
+            document.getElementById('loadingOverlay').style.display = 'flex';
+        }
+
+        function hideLoading() {
+            document.getElementById('loadingOverlay').style.display = 'none';
+        }
+
+        function showResult(title, htmlContent) {
+            document.getElementById('modalTitle').textContent = title;
+            document.getElementById('modalBody').innerHTML = htmlContent;
+            document.getElementById('resultModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('resultModal').style.display = 'none';
+        }
+
+        function updateZoomLevel() {
+            if (window.previewController) {
+                window.previewController.updateZoomLevelDisplay();
+            }
+        }
+
+        function handleEncrypt() {
+            if (window.app.selectedFiles.length === 0) {
+                showResult('提示', '<p>请先选择要加密的文件</p>');
+                return;
+            }
+
+            const password = document.getElementById('password').value;
+            if (!password || !/^\d{4}$/.test(password)) {
+                showResult('提示', '<p>请输入四位数字密码</p>');
+                return;
+            }
+
+            if (window.app.selectedFiles.length === 1) {
+                // 单文件加密
+                encryptSingleFile(window.app.selectedFiles[0], password);
+            } else {
+                // 批量加密
+                encryptMultipleFiles(window.app.selectedFiles, password);
+            }
+        }
+
+        function handleDecrypt() {
+            if (window.app.selectedFiles.length === 0) {
+                showResult('提示', '<p>请先选择要解密的文件</p>');
+                return;
+            }
+
+            const password = document.getElementById('password').value;
+            if (!password || !/^\d{4}$/.test(password)) {
+                showResult('提示', '<p>请输入四位数字密码</p>');
+                return;
+            }
+
+            if (window.app.selectedFiles.length === 1) {
+                // 单文件解密
+                decryptSingleFile(window.app.selectedFiles[0], password);
+            } else {
+                // 批量解密
+                decryptMultipleFiles(window.app.selectedFiles, password);
+            }
+        }
+
+        // 全选文件
+        function selectAllFiles() {
+            const fileItems = document.querySelectorAll('.file-item');
+            fileItems.forEach(item => {
+                if (item.dataset.type === 'file') {
+                    item.classList.add('selected');
+                    const path = item.dataset.path;
+                    if (!window.app.selectedFiles.includes(path)) {
+                        window.app.selectedFiles.push(path);
+                    }
+                }
+            });
+            updateSelectionInfo();
+            updateOperationButtons();
+        }
+
+        // 取消全选
+        function deselectAllFiles() {
+            document.querySelectorAll('.file-item.selected').forEach(item => {
+                item.classList.remove('selected');
+            });
+            window.app.selectedFiles = [];
+            updateSelectionInfo();
+            updateOperationButtons();
+        }
+
+        // 复制文件
+        function copyFiles() {
+            if (window.app.selectedFiles.length === 0) {
+                return;
+            }
+            window.app.clipboard = {
+                type: 'copy',
+                files: [...window.app.selectedFiles]
+            };
+            updateStatus(`已复制 ${window.app.selectedFiles.length} 个文件`);
+        }
+
+        // 剪切文件
+        function cutFiles() {
+            if (window.app.selectedFiles.length === 0) {
+                return;
+            }
+            window.app.clipboard = {
+                type: 'cut',
+                files: [...window.app.selectedFiles]
+            };
+            updateStatus(`已剪切 ${window.app.selectedFiles.length} 个文件`);
+        }
+
+        // 粘贴文件
+        async function pasteFiles() {
+            if (!window.app.clipboard || window.app.clipboard.files.length === 0) {
+                showResult('提示', '<p>剪贴板为空</p>');
+                return;
+            }
+
+            const files = window.app.clipboard.files;
+            showLoading('正在粘贴...');
+
+            try {
+                let successCount = 0;
+                let failCount = 0;
+                let results = [];
+
+                for (const sourcePath of files) {
+                    const sourceFileName = sourcePath.split('\\').pop();
+                    const targetPath = window.app.currentPath + '\\' + sourceFileName;
+
+                    try {
+                        const result = await API.copyFile(sourcePath, targetPath);
+                        if (result.success) {
+                            successCount++;
+                            results.push({ file: sourceFileName, success: true, message: '粘贴成功' });
+
+                            // 如果是剪切操作，删除源文件
+                            if (window.app.clipboard.type === 'cut') {
+                                await API.deleteFile(sourcePath, true);
+                            }
+                        } else {
+                            failCount++;
+                            results.push({ file: sourceFileName, success: false, message: result.message });
+                        }
+                    } catch (error) {
+                        failCount++;
+                        results.push({ file: sourceFileName, success: false, message: error.message });
+                    }
+                }
+
+                hideLoading();
+
+                // 刷新目录列表
+                await loadDirectory();
+
+                // 清空剪贴板
+                window.app.clipboard = null;
+
+                // 显示结果
+                let html = `
+                    <p><strong>粘贴完成</strong></p>
+                    <p>总数: ${files.length}</p>
+                    <p>成功: ${successCount}</p>
+                    <p>失败: ${failCount}</p>
+                    <hr>
+                    <h4>详细结果:</h4>
+                    <ul style="max-height: 200px; overflow-y: auto;">
+                `;
+
+                results.forEach(item => {
+                    const statusClass = item.success ? 'color: var(--success-color);' : 'color: var(--danger-color);';
+                    const statusText = item.success ? '✓' : '✗';
+                    html += `<li style="${statusClass}">${statusText} ${item.file}: ${item.message}</li>`;
+                });
+
+                html += '</ul>';
+
+                showResult('粘贴结果', html);
+
+            } catch (error) {
+                hideLoading();
+                showResult('错误', `<p>粘贴失败: ${error.message}</p>`);
+            }
+        }
+
+        // 删除文件（需要后端支持）
+        function deleteFiles() {
+            if (window.app.selectedFiles.length === 0) {
+                return;
+            }
+
+            const count = window.app.selectedFiles.length;
+            const message = `确定要删除选中的 ${count} 个文件吗？此操作不可恢复。`;
+
+            showResult('确认删除', `
+                <p>${message}</p>
+                <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end;">
+                    <button onclick="confirmDelete()" style="padding: 8px 16px; background: var(--danger-color); color: white; border: none; border-radius: 4px; cursor: pointer;">确认删除</button>
+                    <button onclick="closeModal()" style="padding: 8px 16px; background: var(--border-color); color: var(--text-primary); border: none; border-radius: 4px; cursor: pointer;">取消</button>
+                </div>
+            `);
+        }
+
+        function confirmDelete() {
+            closeModal();
+            deleteSelectedFiles();
+        }
+
+        async function deleteSelectedFiles() {
+            showLoading('正在删除...');
+
+            try {
+                // 检查 API 是否存在
+                if (typeof API === 'undefined' || !API.deleteFile || typeof API.deleteFile !== 'function') {
+                    hideLoading();
+                    showResult('错误', '<p>API未正确加载，请刷新页面重试</p>');
+                    return;
+                }
+
+                const filesToDelete = [...window.app.selectedFiles];
+                let successCount = 0;
+                let failCount = 0;
+                let results = [];
+
+                for (const filePath of filesToDelete) {
+                    try {
+                        const result = await API.deleteFile(filePath, true);
+                        if (result.success) {
+                            successCount++;
+                            results.push({ file: filePath, success: true, message: '删除成功' });
+                        } else {
+                            failCount++;
+                            results.push({ file: filePath, success: false, message: result.message });
+                        }
+                    } catch (error) {
+                        failCount++;
+                        results.push({ file: filePath, success: false, message: error.message });
+                    }
+                }
+
+                hideLoading();
+
+                // 刷新目录列表
+                await loadDirectory();
+
+                // 显示结果
+                let html = `
+                    <p><strong>删除完成</strong></p>
+                    <p>总数: ${filesToDelete.length}</p>
+                    <p>成功: ${successCount}</p>
+                    <p>失败: ${failCount}</p>
+                    <hr>
+                    <h4>详细结果:</h4>
+                    <ul style="max-height: 200px; overflow-y: auto;">
+                `;
+
+                results.forEach(item => {
+                    const statusClass = item.success ? 'color: var(--success-color);' : 'color: var(--danger-color);';
+                    const statusText = item.success ? '✓' : '✗';
+                    const fileName = item.file.split('\\').pop();
+                    html += `<li style="${statusClass}">${statusText} ${fileName}: ${item.message}</li>`;
+                });
+
+                html += '</ul>';
+
+                showResult('删除结果', html);
+
+            } catch (error) {
+                hideLoading();
+                showResult('错误', `<p>删除失败: ${error.message}</p>`);
+            }
+        }
+
+        // 全局快捷键处理
+        function handleGlobalKeydown(event) {
+            // 如果在输入框中，不处理快捷键
+            if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') {
+                return;
+            }
+
+            // Ctrl+A: 全选
+            if (event.ctrlKey && event.key === 'a') {
+                event.preventDefault();
+                selectAllFiles();
+            }
+            // Esc: 取消全选
+            else if (event.key === 'Escape') {
+                deselectAllFiles();
+            }
+            // Ctrl+C: 复制
+            else if (event.ctrlKey && event.key === 'c') {
+                if (window.app.selectedFiles.length > 0) {
+                    event.preventDefault();
+                    copyFiles();
+                }
+            }
+            // Ctrl+X: 剪切
+            else if (event.ctrlKey && event.key === 'x') {
+                if (window.app.selectedFiles.length > 0) {
+                    event.preventDefault();
+                    cutFiles();
+                }
+            }
+            // Ctrl+V: 粘贴
+            else if (event.ctrlKey && event.key === 'v') {
+                event.preventDefault();
+                pasteFiles();
+            }
+            // Delete: 删除
+            else if (event.key === 'Delete') {
+                if (window.app.selectedFiles.length > 0) {
+                    event.preventDefault();
+                    deleteFiles();
+                }
+            }
+        }
+
+        // 更新操作按钮状态
+        function updateOperationButtons() {
+            const hasSelection = window.app.selectedFiles.length > 0;
+            document.getElementById('btnCopy').disabled = !hasSelection;
+            document.getElementById('btnCut').disabled = !hasSelection;
+            document.getElementById('btnDelete').disabled = !hasSelection;
+        }
+
+        // 初始化框选功能
+        function initSelectionBox() {
+            const fileList = document.getElementById('fileList');
+
+            fileList.addEventListener('mousedown', (e) => {
+                // 如果点击的是文件项，不启动框选
+                if (e.target.closest('.file-item')) {
+                    return;
+                }
+
+                // 左键点击启动框选
+                if (e.button === 0) {
+                    startSelection(e);
+                }
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (window.app.isSelecting) {
+                    updateSelection(e);
+                }
+            });
+
+            document.addEventListener('mouseup', () => {
+                if (window.app.isSelecting) {
+                    endSelection();
+                }
+            });
+        }
+
+        function startSelection(e) {
+            const fileList = document.getElementById('fileList');
+            const rect = fileList.getBoundingClientRect();
+
+            window.app.isSelecting = true;
+            window.app.selectionStart = {
+                x: e.clientX - rect.left + fileList.scrollLeft,
+                y: e.clientY - rect.top + fileList.scrollTop
+            };
+
+            // 创建选择框
+            const selectionBox = document.createElement('div');
+            selectionBox.className = 'selection-box';
+            selectionBox.style.left = `${window.app.selectionStart.x}px`;
+            selectionBox.style.top = `${window.app.selectionStart.y}px`;
+            selectionBox.style.width = '0px';
+            selectionBox.style.height = '0px';
+            fileList.appendChild(selectionBox);
+            window.app.selectionBox = selectionBox;
+
+            fileList.classList.add('selection-mode');
+        }
+
+        function updateSelection(e) {
+            const fileList = document.getElementById('fileList');
+            const rect = fileList.getBoundingClientRect();
+
+            const currentX = e.clientX - rect.left + fileList.scrollLeft;
+            const currentY = e.clientY - rect.top + fileList.scrollTop;
+
+            const x = Math.min(window.app.selectionStart.x, currentX);
+            const y = Math.min(window.app.selectionStart.y, currentY);
+            const width = Math.abs(currentX - window.app.selectionStart.x);
+            const height = Math.abs(currentY - window.app.selectionStart.y);
+
+            window.app.selectionBox.style.left = `${x}px`;
+            window.app.selectionBox.style.top = `${y}px`;
+            window.app.selectionBox.style.width = `${width}px`;
+            window.app.selectionBox.style.height = `${height}px`;
+
+            // 检查哪些文件在选择框内
+            checkSelection(x, y, width, height);
+        }
+
+        function checkSelection(x, y, width, height) {
+            const fileItems = document.querySelectorAll('.file-item');
+
+            fileItems.forEach(item => {
+                const itemRect = item.getBoundingClientRect();
+                const fileList = document.getElementById('fileList');
+                const fileListRect = fileList.getBoundingClientRect();
+
+                const itemX = itemRect.left - fileListRect.left + fileList.scrollLeft;
+                const itemY = itemRect.top - fileListRect.top + fileList.scrollTop;
+                const itemWidth = itemRect.width;
+                const itemHeight = itemRect.height;
+
+                // 检查是否在选择框内
+                const isInSelection = (
+                    itemX < x + width &&
+                    itemX + itemWidth > x &&
+                    itemY < y + height &&
+                    itemY + itemHeight > y
+                );
+
+                if (isInSelection && item.dataset.type === 'file') {
+                    if (!item.classList.contains('selected')) {
+                        item.classList.add('selected');
+                        const path = item.dataset.path;
+                        if (!window.app.selectedFiles.includes(path)) {
+                            window.app.selectedFiles.push(path);
+                        }
+                    }
+                }
+            });
+
+            updateSelectionInfo();
+            updateOperationButtons();
+        }
+
+        function endSelection() {
+            window.app.isSelecting = false;
+
+            if (window.app.selectionBox) {
+                window.app.selectionBox.remove();
+                window.app.selectionBox = null;
+            }
+
+            const fileList = document.getElementById('fileList');
+            fileList.classList.remove('selection-mode');
+        }
+    </script>
+</body>
+</html>

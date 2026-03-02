@@ -1,0 +1,171 @@
+/* 桌面端特定样式 */
+
+@media (min-width: 1024px) {
+    /* 增大字体 */
+    .toolbar-btn {
+        font-size: 15px;
+        padding: 10px 20px;
+    }
+
+    .path-display,
+    .password-input {
+        font-size: 14px;
+    }
+
+    .browser-header h3,
+    .preview-header h3 {
+        font-size: 17px;
+    }
+
+    /* 优化文件列表网格 */
+    .file-list {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 15px;
+    }
+
+    .file-item {
+        padding: 15px;
+    }
+
+    .file-item .file-icon {
+        font-size: 56px;
+        width: 100px;
+        height: 100px;
+    }
+
+    .file-item .file-name {
+        font-size: 13px;
+    }
+
+    /* 增大预览区域 */
+    .preview-container {
+        padding: 30px;
+    }
+
+    .preview-image {
+        max-width: 95%;
+        max-height: 95%;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-user-drag: none;
+    }
+
+    /* 优化信息显示 */
+    .info-item {
+        font-size: 14px;
+    }
+
+    /* 增大按钮 */
+    .toolbar-btn .btn-icon {
+        font-size: 20px;
+    }
+}
+
+@media (min-width: 1440px) {
+    /* 超大屏幕优化 */
+    .file-list {
+        grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    }
+
+    .file-item .file-icon {
+        width: 120px;
+        height: 120px;
+        font-size: 64px;
+    }
+
+    .toolbar {
+        padding: 0 30px;
+    }
+
+    .browser-header,
+    .preview-header {
+        padding: 20px 25px;
+    }
+}
+
+/* 窗口大小调整时的平滑过渡 */
+.file-browser,
+.preview-panel,
+.resizer {
+    transition: flex 0.1s ease;
+}
+
+/* 优化拖动时的视觉反馈 */
+.resizer.resizing {
+    background: var(--primary-color);
+    box-shadow: 0 0 10px rgba(33, 150, 243, 0.5);
+}
+
+/* 桌面端拖放支持 */
+.file-browser.drag-over {
+    background-color: rgba(33, 150, 243, 0.1);
+    border: 2px dashed var(--primary-color);
+}
+
+/* 改进的悬停效果 */
+.file-item:hover {
+    transform: translateY(-3px) scale(1.02);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+}
+
+/* 桌面端工具提示 */
+.toolbar-btn[title]:hover::after {
+    content: attr(title);
+    position: absolute;
+    bottom: -30px;
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    z-index: 100;
+}
+
+/* 优化输入框焦点状态 */
+.password-input input:focus {
+    box-shadow: 0 0 0 3px rgba(33, 150, 243, 0.3);
+}
+
+/* 桌面端键盘导航支持 */
+.file-item:focus {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+.toolbar-btn:focus {
+    outline: 2px solid rgba(255, 255, 255, 0.5);
+    outline-offset: 2px;
+}
+
+/* 改进的加载动画 */
+@media (min-width: 1024px) {
+    .loading-spinner {
+        width: 60px;
+        height: 60px;
+        border-width: 5px;
+    }
+
+    .loading-text {
+        font-size: 18px;
+        margin-top: 25px;
+    }
+}
+
+/* 优化模态框在桌面端的显示 */
+@media (min-width: 1024px) {
+    .modal-content {
+        max-width: 600px;
+    }
+
+    .modal-header h3 {
+        font-size: 20px;
+    }
+
+    .modal-body {
+        font-size: 15px;
+        line-height: 1.6;
+    }
+}
