@@ -6,7 +6,7 @@
 
 ### 下载和运行
 
-1. 从 [Releases](https://github.com/yourusername/image-process/releases) 页面下载最新的 `ImageCrypto.exe`
+1. 从 [Releases](https://github.com/CeasarSmj/ImageCryptoExplore_webui/releases) 页面下载最新的 `ImageCrypto.exe`
 
 2. 双击运行 `ImageCrypto.exe`
 
